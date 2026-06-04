@@ -135,7 +135,7 @@ function MyPlayerChips({ players }) {
           key={p.id}
           className="flex items-center gap-2 bg-gray-800 rounded-lg px-3 py-2.5"
         >
-          <span className="shrink-0">{p.flag_emoji}</span>
+          <FlagIcon flagCode={p.flag_code} className="text-xl shrink-0" />
           <span className="text-white text-sm flex-1 truncate min-w-0">{p.name}</span>
           <span className="text-gray-500 text-xs shrink-0 hidden sm:inline">{p.team_name}</span>
         </div>
