@@ -1,11 +1,10 @@
-import { useState, useMemo } from 'react'
+﻿import { useState, useMemo } from 'react'
 import { Link } from 'react-router-dom'
 import { useQuery } from '@tanstack/react-query'
 import { getMatches } from '../services/api'
 import FlagIcon from '../components/FlagIcon'
 
 const STAGES = [
-  { value: null,            label: 'All' },
   { value: 'GROUP',         label: 'Group Stage' },
   { value: 'ROUND_OF_32',   label: 'Round of 32' },
   { value: 'ROUND_OF_16',   label: 'Round of 16' },
@@ -20,16 +19,20 @@ const STATUSES = [
   { value: 'FINISHED',  label: 'Finished' },
 ]
 
-const STAGE_LABEL = Object.fromEntries(STAGES.filter(s => s.value).map(s => [s.value, s.label]))
+const GROUPS = ['A','B','C','D','E','F','G','H','I','J','K','L']
+
+const STAGE_LABEL = Object.fromEntries(STAGES.map(s => [s.value, s.label]))
+
+const selectClass = 'bg-gray-800 border border-gray-700 text-white text-sm rounded-lg px-3 py-2 focus:outline-none focus:border-green-500 cursor-pointer'
 
 function statusStyle(status) {
-  if (status === 'IN_PROGRESS') return 'bg-green-900/50 text-green-400'
+  if (status === 'LIVE') return 'bg-green-900/50 text-green-400'
   if (status === 'FINISHED')    return 'bg-blue-900/50 text-blue-400'
   return 'bg-gray-800 text-gray-400'
 }
 
 function statusLabel(status) {
-  if (status === 'IN_PROGRESS') return 'Live'
+  if (status === 'LIVE') return 'Live'
   if (status === 'FINISHED')    return 'Finished'
   return 'Upcoming'
 }
@@ -63,32 +66,55 @@ function FilterBar({ options, active, onChange }) {
 }
 
 export default function MatchesPage() {
-  const [stage, setStage]   = useState(null)
+  const [stage, setStage]   = useState('GROUP')
+  const [group, setGroup]   = useState('')       // '' = all groups
   const [status, setStatus] = useState(null)
 
-  // Fetch all 104 matches once; filter client-side (small dataset)
   const { data: matches = [], isLoading } = useQuery({
     queryKey: ['matches'],
     queryFn: () => getMatches({}),
   })
 
   const filtered = useMemo(() => matches.filter(m => {
-    if (stage  && m.stage  !== stage)  return false
+    if (m.stage !== stage) return false
+    if (stage === 'GROUP' && group && m.group_id !== group) return false
     if (status && m.status !== status) return false
     return true
-  }), [matches, stage, status])
+  }), [matches, stage, group, status])
+
+  function handleStageChange(e) {
+    setStage(e.target.value)
+    setGroup('')
+  }
 
   return (
     <div className="min-h-screen bg-gray-950 p-6">
       <div className="max-w-3xl mx-auto">
-        {/* Desktop-only title — mobile title is in Navbar */}
         <div className="hidden md:block mb-6">
           <p className="inline-block text-xs font-semibold text-gray-100 bg-gray-800 px-2 py-0.5 rounded mb-1">World Cup 2026 ⚽</p>
           <h1 className="text-3xl font-bold text-white">Matches</h1>
         </div>
 
-        <div className="space-y-3 mb-8">
-          <FilterBar options={STAGES}   active={stage}  onChange={setStage} />
+        {/* Filters */}
+        <div className="flex flex-wrap items-center gap-3 mb-6">
+          {/* Stage dropdown */}
+          <select value={stage} onChange={handleStageChange} className={selectClass}>
+            {STAGES.map(s => (
+              <option key={s.value} value={s.value}>{s.label}</option>
+            ))}
+          </select>
+
+          {/* Group sub-select — only when Group Stage is chosen */}
+          {stage === 'GROUP' && (
+            <select value={group} onChange={e => setGroup(e.target.value)} className={selectClass}>
+              <option value="">All Groups</option>
+              {GROUPS.map(g => (
+                <option key={g} value={g}>Group {g}</option>
+              ))}
+            </select>
+          )}
+
+          {/* Status filter */}
           <FilterBar options={STATUSES} active={status} onChange={setStatus} />
         </div>
 

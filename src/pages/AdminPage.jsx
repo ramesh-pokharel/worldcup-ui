@@ -3,7 +3,8 @@ import { Navigate } from 'react-router-dom'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import {
   adminGetUsers, adminUpdateUser, adminDeleteUser,
-  getMatches, adminUpdateMatch,
+  getMatches, adminUpdateMatch, getTeams, getStadiums,
+  recalculateLeaderboard,
 } from '../services/api'
 import { useAuth } from '../context/AuthContext'
 
@@ -14,6 +15,23 @@ function formatDate(dateStr) {
   return new Date(dateStr).toLocaleDateString('en-US', {
     month: 'short', day: 'numeric', year: 'numeric',
   })
+}
+
+function formatMatchTime(dateStr) {
+  if (!dateStr) return 'TBD'
+  return new Date(dateStr).toLocaleDateString('en-US', {
+    weekday: 'short', month: 'short', day: 'numeric',
+    hour: '2-digit', minute: '2-digit',
+  })
+}
+
+// datetime-local inputs need YYYY-MM-DDTHH:MM in LOCAL time, not UTC.
+// Using .toISOString() (UTC) causes a timezone shift in the displayed value.
+function toDatetimeLocal(isoStr) {
+  if (!isoStr) return ''
+  const d = new Date(isoStr)
+  const pad = n => String(n).padStart(2, '0')
+  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`
 }
 
 function Badge({ on, onLabel, offLabel }) {
@@ -188,21 +206,39 @@ function UsersTab({ currentUserId }) {
 
 // ─── Match Results tab ───────────────────────────────────────────────────────
 
-const STATUSES = ['SCHEDULED', 'IN_PROGRESS', 'FINISHED']
+const STATUSES = [
+  { value: 'SCHEDULED', label: 'Scheduled' },
+  { value: 'LIVE',      label: 'Live' },
+  { value: 'FINISHED',  label: 'Finished' },
+]
 
 function MatchResultsTab() {
   const queryClient = useQueryClient()
   const [expandedId, setExpandedId] = useState(null)
   const [formState, setFormState] = useState({})
 
-  const { data: matches = [], isLoading } = useQuery({
+  const { data: matches = [], isLoading: matchesLoading } = useQuery({
     queryKey: ['matches'],
     queryFn: () => getMatches({}),
   })
 
-  // Show non-finished matches first, then finished
+  const { data: teams = [] } = useQuery({
+    queryKey: ['teams'],
+    queryFn: () => getTeams(),
+  })
+
+  const { data: stadiums = [] } = useQuery({
+    queryKey: ['stadiums'],
+    queryFn: getStadiums,
+  })
+
+  const sortedTeams = [...teams].sort((a, b) =>
+    (a.country_name ?? '').localeCompare(b.country_name ?? '')
+  )
+
+  // Show live first, then scheduled, then finished
   const sorted = [...matches].sort((a, b) => {
-    const order = { IN_PROGRESS: 0, SCHEDULED: 1, FINISHED: 2 }
+    const order = { LIVE: 0, SCHEDULED: 1, FINISHED: 2 }
     return (order[a.status] ?? 1) - (order[b.status] ?? 1)
   })
 
@@ -218,9 +254,13 @@ function MatchResultsTab() {
   function openForm(match) {
     setExpandedId(match.id)
     setFormState({
-      status: match.status,
-      team1_score: match.team1_score ?? 0,
-      team2_score: match.team2_score ?? 0,
+      status:       match.status,
+      team1_score:  match.team1_score ?? 0,
+      team2_score:  match.team2_score ?? 0,
+      team1_id:     match.team1_id != null ? String(match.team1_id) : '',
+      team2_id:     match.team2_id != null ? String(match.team2_id) : '',
+      scheduled_at: toDatetimeLocal(match.scheduled_at),
+      stadium_id:   match.stadium_id != null ? String(match.stadium_id) : '',
     })
   }
 
@@ -228,40 +268,82 @@ function MatchResultsTab() {
     updateMutation.mutate({
       id: matchId,
       payload: {
-        status: formState.status,
-        team1_score: Number(formState.team1_score),
-        team2_score: Number(formState.team2_score),
+        status:       formState.status,
+        team1_score:  Number(formState.team1_score),
+        team2_score:  Number(formState.team2_score),
+        team1_id:     formState.team1_id !== '' ? Number(formState.team1_id) : null,
+        team2_id:     formState.team2_id !== '' ? Number(formState.team2_id) : null,
+        scheduled_at: formState.scheduled_at
+          ? new Date(formState.scheduled_at).toISOString()
+          : null,
+        stadium_id:   formState.stadium_id !== '' ? Number(formState.stadium_id) : null,
       },
     })
   }
 
-  if (isLoading) return <div className="text-gray-400 py-8 text-center">Loading matches…</div>
+  const [recalcDone, setRecalcDone] = useState(false)
+  const recalcMutation = useMutation({
+    mutationFn: recalculateLeaderboard,
+    onSuccess: () => {
+      setRecalcDone(true)
+      setTimeout(() => setRecalcDone(false), 4000)
+      queryClient.invalidateQueries({ queryKey: ['leaderboard'] })
+    },
+  })
+
+  if (matchesLoading) return <div className="text-gray-400 py-8 text-center">Loading matches…</div>
 
   return (
-    <div className="space-y-2">
+    <div className="space-y-4">
+      {/* Leaderboard recalculate */}
+      <div className="flex items-center gap-4 bg-gray-900 rounded-xl border border-gray-800 px-5 py-4">
+        <div className="flex-1 min-w-0">
+          <p className="text-white text-sm font-medium">Recalculate Leaderboard</p>
+          <p className="text-gray-500 text-xs mt-0.5">Run after marking matches as Finished to update scores.</p>
+        </div>
+        <button
+          onClick={() => recalcMutation.mutate()}
+          disabled={recalcMutation.isPending}
+          className="shrink-0 bg-green-700 hover:bg-green-600 disabled:opacity-50 text-white text-sm font-semibold px-5 py-2 rounded-lg transition cursor-pointer"
+        >
+          {recalcMutation.isPending ? 'Calculating…' : 'Recalculate'}
+        </button>
+        {recalcDone && <span className="text-green-400 text-sm shrink-0">Done!</span>}
+        {recalcMutation.isError && <span className="text-red-400 text-sm shrink-0">Failed</span>}
+      </div>
+
+      <div className="space-y-2">
       {sorted.map(match => (
         <div key={match.id} className="bg-gray-900 rounded-xl border border-gray-800 overflow-hidden">
           {/* Match row */}
           <button
-            onClick={() => setExpandedId(expandedId === match.id ? null : match.id)}
+            onClick={() => expandedId === match.id ? setExpandedId(null) : openForm(match)}
             className="w-full flex items-center px-5 py-3 hover:bg-gray-800 transition text-left gap-4 cursor-pointer"
           >
             <span className={`text-xs px-2 py-0.5 rounded-full shrink-0 ${
-              match.status === 'IN_PROGRESS' ? 'bg-green-900/50 text-green-400' :
+              match.status === 'LIVE' ? 'bg-green-900/50 text-green-400' :
               match.status === 'FINISHED'    ? 'bg-blue-900/50 text-blue-400' :
                                                'bg-gray-800 text-gray-400'
             }`}>
-              {match.status === 'IN_PROGRESS' ? 'Live' :
+              {match.status === 'LIVE' ? 'Live' :
                match.status === 'FINISHED'    ? 'Done' : 'Soon'}
             </span>
-            <span className="text-white font-medium flex-1">
-              {match.team1_flag} {match.team1_name ?? 'TBD'}
-              <span className="text-gray-500 mx-2">
-                {match.status !== 'SCHEDULED'
-                  ? `${match.team1_score ?? 0}–${match.team2_score ?? 0}`
-                  : 'vs'}
+            <span className="text-white font-medium flex-1 min-w-0">
+              <span className="block">
+                {match.team1_flag} {match.team1_name ?? 'TBD'}
+                <span className="text-gray-500 mx-2">
+                  {match.status !== 'SCHEDULED'
+                    ? `${match.team1_score ?? 0}–${match.team2_score ?? 0}`
+                    : 'vs'}
+                </span>
+                {match.team2_name ?? 'TBD'} {match.team2_flag}
               </span>
-              {match.team2_name ?? 'TBD'} {match.team2_flag}
+              <span className="flex items-center gap-3 mt-0.5">
+                <span className="text-gray-500 text-xs">{formatMatchTime(match.scheduled_at)}</span>
+                {match.stadium_name && (
+                  <span className="text-gray-600 text-xs">{match.stadium_name}, {match.stadium_city}</span>
+                )}
+              </span>
             </span>
             <span className="text-gray-600 text-xs shrink-0">
               {expandedId === match.id ? '▲' : '▼'}
@@ -270,7 +352,9 @@ function MatchResultsTab() {
 
           {/* Inline edit form */}
           {expandedId === match.id && (
-            <div className="border-t border-gray-800 px-5 py-4 bg-gray-950">
+            <div className="border-t border-gray-800 px-5 py-4 bg-gray-950 space-y-4">
+
+              {/* Row 1: Status + Scores */}
               <div className="flex flex-wrap items-end gap-4">
                 {/* Status */}
                 <div>
@@ -280,7 +364,7 @@ function MatchResultsTab() {
                     onChange={e => setFormState(s => ({ ...s, status: e.target.value }))}
                     className="bg-gray-800 border border-gray-700 text-white text-sm rounded-lg px-3 py-2 focus:outline-none focus:border-green-500 cursor-pointer"
                   >
-                    {STATUSES.map(s => <option key={s} value={s}>{s}</option>)}
+                    {STATUSES.map(s => <option key={s.value} value={s.value}>{s.label}</option>)}
                   </select>
                 </div>
 
@@ -307,27 +391,87 @@ function MatchResultsTab() {
                     className="w-20 bg-gray-800 border border-gray-700 text-white text-sm rounded-lg px-3 py-2 focus:outline-none focus:border-green-500"
                   />
                 </div>
+              </div>
 
-                {/* Actions */}
-                <div className="flex gap-2">
-                  <button
-                    onClick={() => handleSave(match.id)}
-                    disabled={updateMutation.isPending}
-                    className="bg-green-600 hover:bg-green-500 disabled:opacity-50 text-white text-sm px-4 py-2 rounded-lg transition cursor-pointer"
+              {/* Row 2: Team selectors */}
+              <div className="flex flex-wrap items-end gap-4">
+                <div>
+                  <label className="block text-xs text-gray-400 mb-1">Home team</label>
+                  <select
+                    value={formState.team1_id}
+                    onChange={e => setFormState(s => ({ ...s, team1_id: e.target.value }))}
+                    className="bg-gray-800 border border-gray-700 text-white text-sm rounded-lg px-3 py-2 focus:outline-none focus:border-green-500 cursor-pointer max-w-[220px]"
                   >
-                    {updateMutation.isPending ? 'Saving…' : 'Save'}
-                  </button>
-                  <button
-                    onClick={() => setExpandedId(null)}
-                    className="bg-gray-800 hover:bg-gray-700 text-gray-300 text-sm px-4 py-2 rounded-lg transition cursor-pointer"
+                    <option value="">— TBD —</option>
+                    {sortedTeams.map(t => (
+                      <option key={t.id} value={t.id}>
+                        {t.flag_emoji} {t.country_name}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+                <div>
+                  <label className="block text-xs text-gray-400 mb-1">Away team</label>
+                  <select
+                    value={formState.team2_id}
+                    onChange={e => setFormState(s => ({ ...s, team2_id: e.target.value }))}
+                    className="bg-gray-800 border border-gray-700 text-white text-sm rounded-lg px-3 py-2 focus:outline-none focus:border-green-500 cursor-pointer max-w-[220px]"
                   >
-                    Cancel
-                  </button>
+                    <option value="">— TBD —</option>
+                    {sortedTeams.map(t => (
+                      <option key={t.id} value={t.id}>
+                        {t.flag_emoji} {t.country_name}
+                      </option>
+                    ))}
+                  </select>
                 </div>
               </div>
 
+              {/* Row 3: Schedule + Venue */}
+              <div className="flex flex-wrap items-end gap-4">
+                <div>
+                  <label className="block text-xs text-gray-400 mb-1">Date &amp; Time</label>
+                  <input
+                    type="datetime-local"
+                    value={formState.scheduled_at}
+                    onChange={e => setFormState(s => ({ ...s, scheduled_at: e.target.value }))}
+                    className="bg-gray-800 border border-gray-700 text-white text-sm rounded-lg px-3 py-2 focus:outline-none focus:border-green-500"
+                  />
+                </div>
+                <div>
+                  <label className="block text-xs text-gray-400 mb-1">Venue</label>
+                  <select
+                    value={formState.stadium_id}
+                    onChange={e => setFormState(s => ({ ...s, stadium_id: e.target.value }))}
+                    className="bg-gray-800 border border-gray-700 text-white text-sm rounded-lg px-3 py-2 focus:outline-none focus:border-green-500 cursor-pointer max-w-[260px]"
+                  >
+                    <option value="">— No venue —</option>
+                    {stadiums.map(s => (
+                      <option key={s.id} value={s.id}>{s.name}, {s.city}</option>
+                    ))}
+                  </select>
+                </div>
+              </div>
+
+              {/* Actions */}
+              <div className="flex gap-2">
+                <button
+                  onClick={() => handleSave(match.id)}
+                  disabled={updateMutation.isPending}
+                  className="bg-green-600 hover:bg-green-500 disabled:opacity-50 text-white text-sm px-4 py-2 rounded-lg transition cursor-pointer"
+                >
+                  {updateMutation.isPending ? 'Saving…' : 'Save'}
+                </button>
+                <button
+                  onClick={() => setExpandedId(null)}
+                  className="bg-gray-800 hover:bg-gray-700 text-gray-300 text-sm px-4 py-2 rounded-lg transition cursor-pointer"
+                >
+                  Cancel
+                </button>
+              </div>
+
               {updateMutation.isError && (
-                <p className="text-red-400 text-xs mt-3">
+                <p className="text-red-400 text-xs">
                   {updateMutation.error?.response?.data?.message ?? 'Update failed.'}
                 </p>
               )}
@@ -335,6 +479,7 @@ function MatchResultsTab() {
           )}
         </div>
       ))}
+      </div>
     </div>
   )
 }

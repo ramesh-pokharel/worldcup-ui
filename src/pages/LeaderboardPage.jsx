@@ -40,13 +40,16 @@ export default function LeaderboardPage() {
           </div>
         ) : (
           <div className="bg-gray-900 rounded-xl border border-gray-800 overflow-hidden">
+            <div className="overflow-x-auto">
+            <div className="min-w-[480px]">
             {/* Table header */}
-            <div className="grid grid-cols-[3rem_1fr_5rem_4rem_5rem] px-5 py-3 border-b border-gray-800">
+            <div className="grid grid-cols-[3rem_1fr_5rem_4rem_5rem_4rem] px-5 py-3 border-b border-gray-800">
               <span className="text-xs text-gray-600 uppercase tracking-wider">#</span>
-              <span className="text-xs text-gray-600 uppercase tracking-wider">Player</span>
+              <span className="text-xs text-gray-600 uppercase tracking-wider">User</span>
               <span className="text-xs text-gray-600 uppercase tracking-wider text-right">Points</span>
               <span className="text-xs text-gray-600 uppercase tracking-wider text-right">Exact</span>
               <span className="text-xs text-gray-600 uppercase tracking-wider text-right">Result</span>
+              <span className="text-xs text-gray-600 uppercase tracking-wider text-right">Tourn.</span>
             </div>
 
             {entries.map((entry, i) => {
@@ -57,7 +60,7 @@ export default function LeaderboardPage() {
               return (
                 <div
                   key={entry.user_id}
-                  className={`grid grid-cols-[3rem_1fr_5rem_4rem_5rem] px-5 py-4 items-center border-b border-gray-800 last:border-0 ${
+                  className={`grid grid-cols-[3rem_1fr_5rem_4rem_5rem_4rem] px-5 py-4 items-center border-b border-gray-800 last:border-0 ${
                     isMe ? 'bg-green-900/20' : 'hover:bg-gray-800/50'
                   }`}
                 >
@@ -92,15 +95,24 @@ export default function LeaderboardPage() {
                   <div className="text-right text-sm tabular-nums text-gray-400">
                     {entry.correct_results ?? 0}
                   </div>
+
+                  {/* Tournament points */}
+                  <div className="text-right text-sm tabular-nums text-gray-400">
+                    {entry.tournament_points > 0 ? (
+                      <span className="text-green-400">{entry.tournament_points}</span>
+                    ) : '—'}
+                  </div>
                 </div>
               )
             })}
+            </div>
+            </div>
           </div>
         )}
 
         {entries.length > 0 && (
           <p className="text-gray-700 text-xs text-center mt-4">
-            Exact score = 3 pts · Correct result = 1 pt
+            Exact score = 3 pts · Correct result = 1 pt · Correct winner = 2 pts · Correct top scorer = 1 pt
           </p>
         )}
       </div>

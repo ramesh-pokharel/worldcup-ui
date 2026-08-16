@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react'
+﻿import { useState, useEffect } from 'react'
 import { useParams, Link } from 'react-router-dom'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import {
@@ -133,11 +133,11 @@ export default function MatchDetailPage() {
                 : STAGE_LABEL[match.stage] ?? match.stage}
             </span>
             <span className={`text-xs px-3 py-1 rounded-full ${
-              match.status === 'IN_PROGRESS' ? 'bg-green-900/50 text-green-400' :
+              match.status === 'LIVE' ? 'bg-green-900/50 text-green-400' :
               match.status === 'FINISHED'    ? 'bg-blue-900/50 text-blue-400' :
                                                'bg-gray-800 text-gray-400'
             }`}>
-              {match.status === 'IN_PROGRESS' ? 'Live' :
+              {match.status === 'LIVE' ? 'Live' :
                match.status === 'FINISHED'    ? 'Finished' : 'Upcoming'}
             </span>
           </div>
@@ -223,6 +223,9 @@ export default function MatchDetailPage() {
           </div>
         )}
 
+        {/* Comments — shown above predictions */}
+        <CommentsSection matchId={id} user={user} />
+
         {/* All predictions — visible once match has started */}
         {!isScheduled && predictions.length > 0 && (
           <div className="bg-gray-900 rounded-2xl p-6 border border-gray-800">
@@ -253,9 +256,6 @@ export default function MatchDetailPage() {
             </div>
           </div>
         )}
-
-        {/* Comments */}
-        <CommentsSection matchId={id} user={user} />
       </div>
     </div>
   )

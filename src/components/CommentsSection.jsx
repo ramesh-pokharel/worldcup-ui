@@ -5,28 +5,7 @@ import {
   getComments, createComment, updateComment,
   deleteComment, likeComment, unlikeComment,
 } from '../services/api'
-
-function formatTime(dateStr) {
-  if (!dateStr) return ''
-  const diff = Date.now() - new Date(dateStr).getTime()
-  const m = Math.floor(diff / 60000)
-  if (m < 1) return 'just now'
-  if (m < 60) return `${m}m ago`
-  const h = Math.floor(m / 60)
-  if (h < 24) return `${h}h ago`
-  const d = Math.floor(h / 24)
-  if (d < 7) return `${d}d ago`
-  return new Date(dateStr).toLocaleDateString('en-US', { month: 'short', day: 'numeric' })
-}
-
-function Avatar({ name }) {
-  const letter = name?.[0]?.toUpperCase() ?? '?'
-  return (
-    <div className="w-8 h-8 rounded-full bg-gray-700 flex items-center justify-center text-xs font-semibold text-gray-300 shrink-0">
-      {letter}
-    </div>
-  )
-}
+import Avatar from './Avatar'
 
 export default function CommentsSection({ matchId, user }) {
   const queryClient = useQueryClient()
@@ -156,7 +135,9 @@ export default function CommentsSection({ matchId, user }) {
                       <span className="text-sm font-medium text-white">
                         {comment.author_name ?? 'Anonymous'}
                       </span>
-                      <span className="text-xs text-gray-600">{formatTime(comment.created_at)}</span>
+                      <span className="text-xs text-gray-600">
+                        {comment.created_at ? new Date(comment.created_at).toLocaleString() : ''}
+                      </span>
                       {comment.updated_at && comment.updated_at !== comment.created_at && (
                         <span className="text-xs text-gray-700">(edited)</span>
                       )}

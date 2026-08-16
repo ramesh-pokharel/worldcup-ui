@@ -9,6 +9,7 @@ const MOBILE_TITLES = {
   '/teams':       'Teams',
   '/matches':     'Matches',
   '/leaderboard': 'Leaderboard',
+  '/community':   'Community',
   '/login':       'Welcome back',
   '/register':    'Create account',
   '/profile':     'Profile',
@@ -65,8 +66,9 @@ export default function Navbar() {
 
   const { mutate: handleLogout } = useMutation({
     mutationFn: logout,
-    onSuccess: () => {
+    onSettled: () => {
       queryClient.setQueryData(['me'], null)
+      queryClient.clear()
       navigate('/login')
     },
   })
@@ -81,6 +83,7 @@ export default function Navbar() {
           <NavLink to="/teams"       className={navLinkClass}>Teams</NavLink>
           <NavLink to="/matches"     className={navLinkClass}>Matches</NavLink>
           <NavLink to="/leaderboard" className={navLinkClass}>Leaderboard</NavLink>
+          <NavLink to="/community"   className={navLinkClass}>Community</NavLink>
           <NavLink to="/about"       className={navLinkClass}>About</NavLink>
           {user?.role === 'ADMIN' && (
             <NavLink to="/admin" className={navLinkClass}>Admin</NavLink>
@@ -164,6 +167,7 @@ export default function Navbar() {
           <MobileLink to="/teams"       label="Teams" />
           <MobileLink to="/matches"     label="Matches" />
           <MobileLink to="/leaderboard" label="Leaderboard" />
+          <MobileLink to="/community"   label="Community" />
           <MobileLink to="/about"       label="About" />
           {user?.role === 'ADMIN' && (
             <MobileLink to="/admin" label="Admin" />

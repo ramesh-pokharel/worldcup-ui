@@ -101,7 +101,14 @@ export const adminDeleteUser = id => api.delete(`/admin/users/${id}`);
 
 // Admin — Matches
 export const adminUpdateMatch = (id, payload) =>
-    api.patch(`/admin/matches/${id}`, payload).then(res => res.data);
+    api.patch(`/admin/matches/${id}`, payload).then(res => res.data)
+
+// Stadiums (public)
+export const getStadiums = () => api.get('/stadiums').then(res => res.data);
+
+// Admin — Leaderboard
+export const recalculateLeaderboard = () =>
+    api.post('/admin/leaderboard/recalculate');
 
 // Favorites — teams
 export const getFavoriteTeams   = ()  => api.get('/favorites/teams').then(r => r.data)
@@ -115,6 +122,19 @@ export const removeFavoritePlayer = id  => api.delete(`/favorites/players/${id}`
 
 // Community stats (public)
 export const getCommunityStats = () => api.get('/community/stats').then(r => r.data)
+
+// Community posts
+export const getCommunityPosts  = ()       => api.get('/community/posts').then(r => r.data)
+export const createCommunityPost = body    => api.post('/community/posts', { body }).then(r => r.data)
+export const deleteCommunityPost = id      => api.delete(`/community/posts/${id}`)
+
+// Tournament predictions (public)
+export const getAllTournamentPredictions  = ()      => api.get('/tournament-predictions/all').then(r => r.data)
+
+// My tournament prediction (auth)
+export const getMyTournamentPrediction    = ()      => api.get('/tournament-predictions/me').then(r => r.data)
+export const createTournamentPrediction   = payload => api.post('/tournament-predictions', payload).then(r => r.data)
+export const updateTournamentPrediction   = payload => api.put('/tournament-predictions', payload).then(r => r.data)
 
 // Comments
 export const getComments    = params      => api.get('/comments', { params }).then(res => res.data);

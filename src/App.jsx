@@ -16,6 +16,7 @@ import LeaderboardPage from './pages/LeaderboardPage'
 import ProfilePage from './pages/ProfilePage'
 import AdminPage from './pages/AdminPage'
 import AboutPage from './pages/AboutPage'
+import CommunityPage from './pages/CommunityPage'
 
 const queryClient = new QueryClient()
 
@@ -39,6 +40,7 @@ export default function App() {
             <Route path="/profile"       element={<ProtectedRoute><ProfilePage /></ProtectedRoute>} />
             <Route path="/admin"         element={<ProtectedRoute><AdminPage /></ProtectedRoute>} />
             <Route path="/about"         element={<AboutPage />} />
+            <Route path="/community"     element={<CommunityPage />} />
           </Routes>
         </BrowserRouter>
       </AuthProvider>

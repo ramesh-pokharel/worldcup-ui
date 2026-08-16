@@ -1,4 +1,4 @@
-import { useState, useMemo } from 'react'
+﻿import { useState, useMemo } from 'react'
 import { useParams, Link } from 'react-router-dom'
 import { useQuery } from '@tanstack/react-query'
 import { getTeamById, getPlayers, getMatches } from '../services/api'
@@ -24,13 +24,13 @@ const STAGE_LABEL = {
 }
 
 function statusStyle(status) {
-  if (status === 'IN_PROGRESS') return 'bg-green-900/50 text-green-400'
+  if (status === 'LIVE') return 'bg-green-900/50 text-green-400'
   if (status === 'FINISHED')    return 'bg-blue-900/50 text-blue-400'
   return 'bg-gray-800 text-gray-400'
 }
 
 function statusLabel(status) {
-  if (status === 'IN_PROGRESS') return 'Live'
+  if (status === 'LIVE') return 'Live'
   if (status === 'FINISHED')    return 'Finished'
   return 'Upcoming'
 }
